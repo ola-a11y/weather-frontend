@@ -10,10 +10,6 @@ let Humidity = document.querySelector('.Humidity');
 let Wind = document.querySelector('.Wind');
 let weatherIcon = document.querySelector('.weather-icon');
 
-// WARNING: Exposing your API key in client-side code is a security risk.
-// See explanation above.
-const apiKey = 'e2701235007e6f089b66e2239abb6b9f';
-
 const weatherIcons = { 
     "Clouds": "./assets/cloudy (1).png", 
     "Clear": "./assets/sun.png", 
@@ -24,10 +20,10 @@ const weatherIcons = {
     "Snow": "./assets/snow.png"
 };
 
-// --- Voice Recognition Code (Important Edits) ---
+// --- Voice Recognition Code  ---
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recognition; 
-let currentLang = 'ar-EG'; // Default language
+let currentLang = 'ar-EG'; 
 
 if (SpeechRecognition) {
     recognition = new SpeechRecognition();
@@ -36,7 +32,7 @@ if (SpeechRecognition) {
     
     // --- ⬇️ 4. Add click event for language button ⬇️ ---
     langBtn.addEventListener('click', () => {
-        // Toggle language
+        
         if (currentLang === 'ar-EG') {
             currentLang = 'en-US';
             langBtn.textContent = 'EN';
@@ -47,7 +43,6 @@ if (SpeechRecognition) {
         
         // Update the recognition object's language
         recognition.lang = currentLang;
-        console.log(`Speech language changed to: ${currentLang}`);
     });
 
     // --- (Rest of mic code as is) ---
@@ -86,102 +81,51 @@ if (SpeechRecognition) {
     // ⬇️ 5. Also hide lang button if feature is not supported
     langBtn.style.display = 'none'; 
 }
-// --- End of Voice Code ---
 
-
-// --- ⬇️ 6. (Edit) Get Coordinates Function ⬇️ ---
-async function getCoordinates(city) {
-    let correctedCity = city.trim();
-
-    // Apply (h/t) rule only if current language is Arabic
-    if (currentLang === 'ar-EG') {
-        correctedCity = correctedCity.replace(/ه$/, 'ة');
-    }
-    
-    // Now the API will handle "Cairo" (if EN) and "القاهرة" (if AR)
-    const geocodeUrl = `https://api.openweathermap.org/geo/1.0/direct?q=${correctedCity}&limit=1&appid=${apiKey}`;
-    
-    try {
-        const response = await fetch(geocodeUrl);
-        const data = await response.json();
-        
-        if (data && data.length > 0) {
-            const location = data[0];
-            return {
-                lat: location.lat,
-                lon: location.lon,
-                name: location.name 
-            };
-        } else {
-            // Fallback search (useful if h/t rule broke an English word)
-            // Or if the API understands the colloquial spelling
-            return await fallbackSearch(city.trim());
-        }
-    } catch (error) {
-        console.error("Error fetching coordinates:", error);
-        return null;
-    }
-}
-
-// Fallback search function (as is)
-async function fallbackSearch(originalCity) {
-    const geocodeUrl = `https://api.openweathermap.org/geo/1.0/direct?q=${originalCity}&limit=1&appid=${apiKey}`;
-    try {
-        const response = await fetch(geocodeUrl);
-        const data = await response.json();
-        if (data && data.length > 0) {
-            const location = data[0];
-            return { lat: location.lat, lon: location.lon, name: location.name };
-        } else {
-            return null; // Final failure
-        }
-    } catch (error) {
-        return null;
-    }
-}
-
-// --- Get Weather Function (as is) ---
-async function checkWeather(lat, lon, officialName) {
-    const url = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${apiKey}&units=metric`;
-    try {
-        const response = await fetch(url);
-        const data = await response.json();
-        if (data.cod === 200) {
-            temp.innerHTML = `${Math.round(data.main.temp)}°C`;
-            name.innerHTML = officialName; 
-            Humidity.innerHTML = data.main.humidity + "%";
-            Wind.innerHTML = data.wind.speed + "Km/h";
-            const weatherCondition = data.weather[0].main;
-            weatherIcon.src = weatherIcons[weatherCondition] || "./assets/cloudy.png";
-            document.querySelector(".landing").style.display = "flex";
-            document.querySelector(".details").style.display = "flex";
-        } else {
-            alert("Could not fetch weather data.");
-        }
-    } catch (error) {
-        console.error("Error fetching weather data:", error);
-    }
-}
-
-// --- Main Search Function (as is) ---
+// --- Main Search Function  ---
 async function performSearch() {
     const cityFromInput = searchinp.value.trim();
     if (cityFromInput === "") {
         alert("Please enter a city name");
         return;
     }
-    const locationData = await getCoordinates(cityFromInput);
-    if (locationData) {
-        checkWeather(locationData.lat, locationData.lon, locationData.name);
-    } else {
-        alert("City not found!");
+
+    try {        
+        const response = await fetch(`http://localhost:3000/weather?city=${cityFromInput}`);
+
+        if (!response.ok) {
+            const errorData = await response.json();
+            alert(errorData.message || "City not found!");
+            return;
+        }
+        const data = await response.json();
+
+        const weather = data.weather;
+        const location = data.location;
+        
+        temp.innerHTML = `${Math.round(weather.main.temp)}°C`;
+        name.innerHTML = location.name; 
+        Humidity.innerHTML = weather.main.humidity + "%";
+        Wind.innerHTML = weather.wind.speed + "Km/h";
+        
+        const weatherCondition = weather.weather[0].main;
+        weatherIcon.src = weatherIcons[weatherCondition] || "./assets/cloudy.png";
+        
+        document.querySelector(".landing").style.display = "flex";
+        document.querySelector(".details").style.display = "flex";
+
+    } catch (error) {
+        console.error("Error fetching from backend:", error);
+        alert("Could not connect to the server.");
     }
 }
 
-// --- Search Event Listeners (as is) ---
+// --- Search Event Listeners ---
 searchBtn.addEventListener('click', performSearch);
 searchinp.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
         performSearch();
     }
 });
+
+
